@@ -1120,6 +1120,54 @@ test("reduced-motion leaves plain CSS spinners alone like animate-spin (issue #5
   assert.deepStrictEqual(reduced(".spinner, .card { animation: spin 1s linear infinite; }\n", "a.css"), [1]);
 });
 
+test("reduced-motion covers a CSS spinner written with animation-name (issue #625)", () => {
+  const reduced = (src, file) => scanSource(src, file).filter((f) => f.rule === "reduced-motion").map((f) => f.line);
+  // Issue repro: the longhand names a spinner's keyframes and stays quiet; `none` does not claim them.
+  const spin = `.spinner {
+  animation-name: spin;
+  animation-duration: 1s;
+  animation-iteration-count: infinite;
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+`;
+  const none = `.spinner {
+  animation-name: none;
+  animation-duration: 1s;
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+`;
+  assert.deepStrictEqual(reduced(spin, "a.css"), []);
+  assert.deepStrictEqual(reduced(none, "a.css"), [5]);
+  // A quoted name and a comma list both attach the keyframes to the spinner.
+  const quoted = `.spinner {
+  animation-name: "spin";
+  animation-duration: 1s;
+  animation-iteration-count: infinite;
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+`;
+  const list = `.spinner {
+  animation-name: spin, fade;
+  animation-duration: 1s;
+  animation-iteration-count: infinite;
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes fade {
+  to { opacity: 0.4; }
+}
+`;
+  assert.deepStrictEqual(reduced(quoted, "a.css"), []);
+  assert.deepStrictEqual(reduced(list, "a.css"), []);
+});
+
 test("slop-gradient reads Android #AARRGGBB colors", () => {
   const src = '<gradient android:startColor="#FF7C3AED" android:endColor="#FFEC4899"/>\n';
   assert.deepStrictEqual(scanSource(src, "bg.xml").map((f) => f.rule), ["slop-gradient"]);
